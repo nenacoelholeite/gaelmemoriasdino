@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Jogo da Memória – Gael Arqueólogo e os Dinossauros 🦖</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive;
+            background: url('gael_arqueologo.png') no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100vh;
+            margin: 0;
+            color: #fff;
+            text-shadow: 2px 2px 4px #000;
+        }
+
+        h1 {
+            margin-top: 20px;
+            font-size: 2em;
+            color: #ffe082;
+            text-shadow: 2px 2px 6px #000;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        #config {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            margin: 15px;
+            color: #fff;
+        }
+
+        label {
+            margin: 5px;
+            display: inline-block;
+        }
+
+        input, button {
+            margin: 5px;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: none;
+            background: #ffe082;
+            color: #333;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #ffd54f;
+        }
+
+        #tabuleiro {
+            display: grid;
+            gap: 8px;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.85);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .carta {
+            width: 70px;
+            height: 70px;
+            background: #388e3c;
+            color: transparent;
+            font-size: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.3s, background 0.3s;
+        }
+
+        .carta:hover {
+            transform: scale(1.05);
+        }
+
+        .virada {
+            background: #fff;
+            color: #2b2b2b;
+            transform: rotateY(180deg);
+        }
+
+        #info {
+            margin-top: 10px;
+            color: #fff;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 1.1em;
+        }
+
+        #tempo {
+            font-weight: bold;
+            color: #ffe082;
+        }
+    </style>
+</head>
+<body>
+
+<h1>🦕 Jogo da Memória – Gael Arqueólogo e os Dinossauros 🦖</h1>
+
+<div id="config">
+    <label>Linhas:</label>
+    <input type="number" id="linhas" min="2" max="6" value="6">
+
+    <label>Colunas:</label>
+    <input type="number" id="colunas" min="2" max="10" value="6">
+
+    <label>Tempo (segundos):</label>
+    <input type="number" id="tempoLimite" min="10" max="300" value="90">
+
+    <button onclick="iniciarJogo()">Iniciar Jogo</button>
+</div>
+
+<div id="tabuleiro"></div>
+<div id="info"></div>
+
+<script>
+    const emojis = ["🦖", "🦕", "🦴", "🌋", "🌿", "🪨", "🦎", "🦋", "🦅", "🐢", "🐍", "🐲", "🌳", "🍃", "🪵", "💎", "🌞", "🌜", "🦧", "🦥", "❤️", "🥚"];
+
+    let primeiraCarta = null;
+    let segundaCarta = null;
+    let bloqueado = false;
+    let paresEncontrados = 0;
+    let totalPares = 0;
+    let tempo = 0;
+    let tempoMax = 0;
+    let timer;
+
+    function iniciarJogo() {
+        const linhas = parseInt(document.getElementById('linhas').value);
+        const colunas = parseInt(document.getElementById('colunas').value);
+        tempoMax = parseInt(document.getElementById('tempoLimite').value);
+
+        const totalCartas = linhas * colunas;
+        if (totalCartas % 2 !== 0) {
+            alert("Use um número par de cartas (linhas x colunas deve ser par).");
+            return;
+        }
+
+        totalPares = totalCartas / 2;
+        const tabuleiro = document.getElementById('tabuleiro');
+        const info = document.getElementById('info');
+        tabuleiro.innerHTML = '';
+        info.innerHTML = '';
+        clearInterval(timer);
+
+        if (totalPares > emojis.length) {
+            alert("Número de pares maior que o limite de imagens disponíveis!");
+            return;
+        }
+
+        tempo = tempoMax;
+        paresEncontrados = 0;
+
+        const cartas = [...emojis.slice(0, totalPares), ...emojis.slice(0, totalPares)]
+            .sort(() => Math.random() - 0.5);
+
+        tabuleiro.style.gridTemplateColumns = `repeat(${colunas}, 70px)`;
+        tabuleiro.style.gridTemplateRows = `repeat(${linhas}, 70px)`;
+
+        cartas.forEach(simbolo => {
+            const carta = document.createElement('div');
+            carta.classList.add('carta');
+            carta.dataset.simbolo = simbolo;
+            carta.onclick = () => virarCarta(carta);
+            tabuleiro.appendChild(carta);
+        });
+
+        atualizarTempo();
+        timer = setInterval(contagemRegressiva, 1000);
+    }
+
+    function virarCarta(carta) {
+        if (bloqueado || carta.classList.contains('virada')) return;
+
+        carta.textContent = carta.dataset.simbolo;
+        carta.classList.add('virada');
+
+        if (!primeiraCarta) {
+            primeiraCarta = carta;
+        } else {
+            segundaCarta = carta;
+            verificarPar();
+        }
+    }
+
+    function verificarPar() {
+        bloqueado = true;
+        if (primeiraCarta.dataset.simbolo === segundaCarta.dataset.simbolo) {
+            paresEncontrados++;
+            resetarCartas();
+            if (paresEncontrados === totalPares) {
+                clearInterval(timer);
+                document.getElementById('info').innerHTML = `<strong>🎉 Parabéns, Arqueólogo Gael!</strong> Você encontrou todos os pares em ${tempoMax - tempo}s! 🦕`;
+            }
+        } else {
+            setTimeout(() => {
+                primeiraCarta.textContent = '';
+                segundaCarta.textContent = '';
+                primeiraCarta.classList.remove('virada');
+                segundaCarta.classList.remove('virada');
+                resetarCartas();
+            }, 800);
+        }
+    }
+
+    function resetarCartas() {
+        [primeiraCarta, segundaCarta] = [null, null];
+        bloqueado = false;
+    }
+
+    function contagemRegressiva() {
+        tempo--;
+        atualizarTempo();
+        if (tempo <= 0) {
+            clearInterval(timer);
+            document.getElementById('info').innerHTML = `<strong>⏳ Tempo esgotado!</strong> Tente novamente, Arqueólogo Gael!`;
+            const cartas = document.querySelectorAll('.carta');
+            cartas.forEach(c => c.onclick = null);
+        }
+    }
+
+    function atualizarTempo() {
+        document.getElementById('info').innerHTML = `⏰ Tempo restante: <span id="tempo">${tempo}s</span>`;
+    }
+
+    // inicia automaticamente com o modo 6x6
+    window.onload = iniciarJogo;
+</script>
+</body>
+</html>
